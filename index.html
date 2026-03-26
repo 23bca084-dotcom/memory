@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Matching Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            gap: 20px;
+        }
+
+        .stat {
+            background: #f0f0f0;
+            padding: 15px 25px;
+            border-radius: 8px;
+            flex: 1;
+        }
+
+        .stat label {
+            display: block;
+            color: #666;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat value {
+            display: block;
+            color: #667eea;
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            width: 100%;
+            aspect-ratio: 1;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 2em;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .card.flipped {
+            background: white;
+            color: #333;
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            background: #4caf50;
+            cursor: default;
+            color: white;
+        }
+
+        .card.matched:hover {
+            transform: none;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .btn-restart {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-restart:hover {
+            background: #5568d3;
+            transform: scale(1.05);
+        }
+
+        .btn-easy {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-easy:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+
+        .btn-hard {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-hard:hover {
+            background: #e68900;
+            transform: scale(1.05);
+        }
+
+        .message {
+            min-height: 40px;
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .message.success {
+            color: #4caf50;
+        }
+
+        .message.info {
+            color: #667eea;
+        }
+
+        .difficulty-buttons {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .difficulty-buttons button {
+            padding: 10px 20px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Memory Match</h1>
+        
+        <div class="message" id="message"></div>
+
+        <div class="stats">
+            <div class="stat">
+                <label>Moves</label>
+                <value id="moves">0</value>
+            </div>
+            <div class="stat">
+                <label>Matches</label>
+                <value id="matches">0</value>
+            </div>
+            <div class="stat">
+                <label>Best Time</label>
+                <value id="bestTime">--:--</value>
+            </div>
+        </div>
+
+        <div class="difficulty-buttons">
+            <button class="btn-easy" onclick="game.setDifficulty(2)">Easy (4x4)</button>
+            <button class="btn-hard" onclick="game.setDifficulty(3)">Hard (6x6)</button>
+        </div>
+
+        <div class="game-board" id="gameBoard"></div>
+
+        <div class="button-group">
+            <button class="btn-restart" onclick="game.restart()">🔄 Restart</button>
+        </div>
+    </div>
+
+    <script>
+        const game = {
+            cards: [],
+            flipped: [],
+            matched: [],
+            moves: 0,
+            matches: 0,
+            difficulty: 2,
+            startTime: null,
+            bestTime: localStorage.getItem('bestTime') || null,
+
+            emojis: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮'],
+
+            init() {
+                this.cards = [];
+                this.flipped = [];
+                this.matched = [];
+                this.moves = 0;
+                this.matches = 0;
+                this.startTime = Date.now();
+                this.createBoard();
+                this.updateStats();
+                this.showMessage('Start playing! 🎮', 'info');
+                if (this.bestTime) {
+                    document.getElementById('bestTime').textContent = this.bestTime;
+                }
+            },
+
+            setDifficulty(level) {
+                this.difficulty = level;
+                this.restart();
+            },
+
+            createBoard() {
+                const board = document.getElementById('gameBoard');
+                const gridSize = this.difficulty === 2 ? 4 : 6;
+                const totalCards = gridSize * gridSize;
+                const pairCount = totalCards / 2;
+
+                board.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+                board.innerHTML = '';
+
+                const cardValues = [];
+                for (let i = 0; i < pairCount; i++) {
+                    cardValues.push(this.emojis[i % this.emojis.length]);
+                    cardValues.push(this.emojis[i % this.emojis.length]);
+                }
+
+                cardValues.sort(() => Math.random() - 0.5);
+
+                cardValues.forEach((value, index) => {
+                    const card = document.createElement('button');
+                    card.className = 'card';
+                    card.innerHTML = '?';
+                    card.dataset.value = value;
+                    card.dataset.index = index;
+                    card.onclick = () => this.flipCard(card);
+                    board.appendChild(card);
+                    this.cards.push(card);
+                });
+            },
+
+            flipCard(card) {
+                if (card.classList.contains('flipped') || 
+                    card.classList.contains('matched') || 
+                    this.flipped.length >= 2) {
+                    return;
+                }
+
+                card.classList.add('flipped');
+                card.innerHTML = card.dataset.value;
+                this.flipped.push(card);
+
+                if (this.flipped.length === 2) {
+                    this.checkMatch();
+                }
+            },
+
+            checkMatch() {
+                this.moves++;
+                const [card1, card2] = this.flipped;
+
+                if (card1.dataset.value === card2.dataset.value) {
+                    this.matched.push(card1, card2);
+                    card1.classList.add('matched');
+                    card2.classList.add('matched');
+                    this.matches++;
+
+                    this.flipped = [];
+
+                    if (this.matched.length === this.cards.length) {
+                        this.gameWon();
+                    }
+                } else {
+                    setTimeout(() => {
+                        card1.classList.remove('flipped');
+                        card2.classList.remove('flipped');
+                        card1.innerHTML = '?';
+                        card2.innerHTML = '?';
+                        this.flipped = [];
+                    }, 800);
+                }
+
+                this.updateStats();
+            },
+
+            gameWon() {
+                const endTime = Date.now();
+                const elapsedSeconds = Math.floor((endTime - this.startTime) / 1000);
+                const minutes = Math.floor(elapsedSeconds / 60);
+                const seconds = elapsedSeconds % 60;
+                const timeString = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+                if (!this.bestTime || elapsedSeconds < this.parseTime(this.bestTime)) {
+                    this.bestTime = timeString;
+                    localStorage.setItem('bestTime', timeString);
+                }
+
+                this.showMessage(`🎉 You Won! ${this.moves} moves, ${timeString}`, 'success');
+            },
+
+            parseTime(timeString) {
+                const [minutes, seconds] = timeString.split(':').map(Number);
+                return minutes * 60 + seconds;
+            },
+
+            updateStats() {
+                document.getElementById('moves').textContent = this.moves;
+                document.getElementById('matches').textContent = this.matches;
+            },
+
+            showMessage(text, type) {
+                const messageEl = document.getElementById('message');
+                messageEl.textContent = text;
+                messageEl.className = `message ${type}`;
+            },
+
+            restart() {
+                this.init();
+            }
+        };
+
+        // Start the game
+        game.init();
+    </script>
+</body>
+</html>
